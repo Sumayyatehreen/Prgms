@@ -4,7 +4,7 @@ var path = require('path');
 var cookieParser = require('cookie-parser');
 var logger = require('morgan');
 var mongoose = require('mongoose');
-var crypto = require('crypto');
+var bcrypt = require('bcrypt');
 
 var indexRouter = require('./routes/index');
 var usersRouter = require('./routes/users');
@@ -30,13 +30,14 @@ const User = mongoose.model("user", new mongoose.Schema({
   password: String,
 }));
 
-const hashPwd = (pwd) => crypto.createHash("sha256").update(pwd).digest("hex");
 app.post("/register", async (req, res) => {
   try {
     const username = req.body.username || req.body.name;
     const { password } = req.body;
     if (!username || !password) return res.status(400).json({ success: false, message: "Username and password required" });
     if (await User.findOne({ username })) return res.status(409).json({ success: false, message: "Username already exists" });
+
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     await User.create({ username, password: hashPwd(password) });
     res.status(201).json({ success: true, message: "User registered successfully" });
@@ -53,7 +54,7 @@ app.post("/login", async (req, res) => {
     if (!username || !password) return res.status(400).json({ success: false, message: "Username and password required" });
 
     const user = await User.findOne({ username });
-    if (!user || hashPwd(password) !== user.password) {
+    if (!user || !await bcrypt.compare(password,user.password))) {
       return res.status(401).json({ success: false, message: "Invalid username or password" });
     }
 
